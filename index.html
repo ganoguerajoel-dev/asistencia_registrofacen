@@ -1,40 +1,199 @@
 <!DOCTYPE html>
-<html lang="es">
+<html>
 <head>
-  <meta charset="UTF-8">
-  <title>Sistema de Asistencia</title>
+  <base target="_top">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
   <style>
     body {
+      font-family: 'Segoe UI', sans-serif;
       margin: 0;
-      font-family: system-ui, sans-serif;
       background: #0f172a;
       color: white;
     }
 
-    header {
-      padding: 15px;
+    .navbar {
+      display: flex;
       background: #020617;
-      text-align: center;
-      font-size: 20px;
-      font-weight: bold;
+      padding: 15px;
+      gap: 20px;
     }
 
-    iframe {
+    .tab {
+      cursor: pointer;
+      padding: 10px 20px;
+      border-radius: 10px;
+      transition: 0.3s;
+    }
+
+    .tab:hover {
+      background: #1e293b;
+    }
+
+    .active {
+      background: #3b82f6;
+    }
+
+    .container {
+      padding: 30px;
+    }
+
+    input, select {
       width: 100%;
-      height: calc(100vh - 60px);
+      padding: 10px;
+      margin: 10px 0;
+      border-radius: 8px;
       border: none;
+    }
+
+    button {
+      background: #3b82f6;
+      border: none;
+      padding: 12px;
+      width: 100%;
+      color: white;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #2563eb;
+    }
+
+    .card {
+      background: #1e293b;
+      padding: 20px;
+      border-radius: 15px;
+      margin-bottom: 20px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 20px;
     }
   </style>
 </head>
 
 <body>
 
-<header>
-  Sistema de Asistencia FACEN
-</header>
+<div class="navbar">
+  <div class="tab active" onclick="mostrarTab('form')">Registro</div>
+  <div class="tab" onclick="mostrarTab('dashboard')">Dashboard</div>
+</div>
 
-<iframe src="https://script.google.com/macros/s/AKfycbyAzaoIYE8UTwZ7KIeRnsWZyoDKxHAYXYmzORuwV0UQnMoRDMcmd2X1yk8FLiahOGYL0g/exec"></iframe>
+<div class="container">
+
+  <!-- FORMULARIO -->
+  <div id="form">
+    <div class="card">
+      <h2>Registro de Asistencia</h2>
+
+      <input type="text" id="id_asignatura" placeholder="ID Asignatura">
+      <input type="text" id="nombre_asignatura" placeholder="Nombre Asignatura">
+      <input type="text" id="id_estudiante" placeholder="ID Estudiante">
+
+      <select id="evento_asistencia">
+        <option>Presente</option>
+        <option>Ausente</option>
+        <option>Justificado</option>
+      </select>
+
+      <button onclick="guardar()">Guardar</button>
+
+      <p id="mensaje"></p>
+    </div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div id="dashboard" style="display:none">
+
+    <div class="grid">
+
+      <div class="card">
+        <h3>Distribución de Asistencia</h3>
+        <canvas id="graficoAsistencia"></canvas>
+      </div>
+
+      <div class="card">
+        <h3>Asistencia por Asignatura</h3>
+        <canvas id="graficoAsignatura"></canvas>
+      </div>
+
+    </div>
+
+  </div>
+
+</div>
+
+<script>
+function mostrarTab(tab) {
+  document.getElementById("form").style.display = "none";
+  document.getElementById("dashboard").style.display = "none";
+
+  document.getElementById(tab).style.display = "block";
+
+  if(tab === "dashboard") cargarDashboard();
+}
+
+// Guardar datos
+function guardar() {
+  const datos = {
+    id_asignatura: document.getElementById("id_asignatura").value,
+    nombre_asignatura: document.getElementById("nombre_asignatura").value,
+    id_estudiante: document.getElementById("id_estudiante").value,
+    evento_asistencia: document.getElementById("evento_asistencia").value
+  };
+
+  google.script.run.withSuccessHandler(res => {
+    document.getElementById("mensaje").innerText = res;
+  }).guardarRegistro(datos);
+}
+
+// Dashboard
+function cargarDashboard() {
+  google.script.run.withSuccessHandler(datos => {
+
+    let conteo = {Presente:0, Ausente:0, Justificado:0};
+    let porAsignatura = {};
+
+    datos.forEach(fila => {
+      let asignatura = fila[2];
+      let estado = fila[4];
+
+      conteo[estado]++;
+
+      if(!porAsignatura[asignatura]) porAsignatura[asignatura] = 0;
+      if(estado === "Presente") porAsignatura[asignatura]++;
+    });
+
+    // Gráfico 1
+    new Chart(document.getElementById("graficoAsistencia"), {
+      type: 'doughnut',
+      data: {
+        labels: Object.keys(conteo),
+        datasets: [{
+          data: Object.values(conteo)
+        }]
+      }
+    });
+
+    // Gráfico 2
+    new Chart(document.getElementById("graficoAsignatura"), {
+      type: 'bar',
+      data: {
+        labels: Object.keys(porAsignatura),
+        datasets: [{
+          label: 'Presentes',
+          data: Object.values(porAsignatura)
+        }]
+      }
+    });
+
+  }).obtenerDatos();
+}
+</script>
+
 
 </body>
 </html>
